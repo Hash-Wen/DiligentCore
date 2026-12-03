@@ -7,9 +7,9 @@ name: Package Install
 # 产物：diligent-install-win64（含 include/ + lib/ + bin/），供 dawidd6/action-download-artifact 拉取。
 
 on:
-  push:
-    tags:
-      - 'asg-v*'
+  # ⚠️ 只手动触发：DG 仓库自带 16 个官方 workflow 监听 push（含 tags），
+  #    推 tag 会把它们全部点着（Android/Emscripten/MacOS/Win32/UWP/CodeQL…）。
+  #    我们只编 Windows 的 install 包，手动触发最干净。
   workflow_dispatch:
 
 concurrency:
