@@ -162,8 +162,16 @@ if (VULKAN_SUPPORTED AND (PLATFORM_WIN32 OR PLATFORM_LINUX OR PLATFORM_MACOS OR 
     list(APPEND THIRD_PARTY_LIBS volk)
 endif()
 
-add_subdirectory(abseil-cpp EXCLUDE_FROM_ALL)
-set_directory_root_folder("abseil-cpp" "DiligentCore/ThirdParty")
+# ⚠️ ASG fork 改动（2026-12-03）：abseil-cpp 原本是**无条件**加载的，但它**只被 googletest 使用**
+#    （Graphics/ 下 0 处 `absl::` 引用）。在 vcpkg toolchain 下，absl_cc_library 走 vcpkg 重定义的
+#    add_library ⇒ generate 阶段硬失败：`Target "absl_strings" links to itself`。
+#    参照下面 dawn 的 `if (WEBGPU_SUPPORTED)` 写法，把它也条件化。
+#    ⇒ 我们 `-DDILIGENT_BUILD_TESTS=OFF` 时完全不加载 abseil，冲突消失。
+#    上游修复后可删除本改动（见 ASG_FORK_NOTES.md）。
+if (DILIGENT_BUILD_TESTS)
+    add_subdirectory(abseil-cpp EXCLUDE_FROM_ALL)
+    set_directory_root_folder("abseil-cpp" "DiligentCore/ThirdParty")
+endif()
 
 if (WEBGPU_SUPPORTED)
     add_subdirectory(dawn EXCLUDE_FROM_ALL)
