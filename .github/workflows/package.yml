@@ -1,0 +1,68 @@
+name: Package Install
+
+# ASG fork 专用：把 DiligentCore 编成 install 产物，供 ASG 的 CI 直接下载。
+# 目的：避免 ASG 的每次 CI 都从头编 DG（60~90 分钟）。
+#
+# 触发：打 tag（asg-v*）或手动。
+# 产物：diligent-install-win64（含 include/ + lib/ + bin/），供 dawidd6/action-download-artifact 拉取。
+
+on:
+  # ⚠️ 只手动触发：DG 仓库自带 16 个官方 workflow 监听 push（含 tags），
+  #    推 tag 会把它们全部点着（Android/Emscripten/MacOS/Win32/UWP/CodeQL…）。
+  #    我们只编 Windows 的 install 包，手动触发最干净。
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DDILIGENT_BUILD_TESTS=OFF `
+            -DDILIGENT_BUILD_SAMPLES=OFF `
+            -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}\install"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build (Release)
+        shell: pwsh
+        run: |
+          cmake --build build --config Release -j
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install
+        shell: pwsh
+        run: |
+          cmake --install build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Show install tree (top level)
+        shell: pwsh
+        run: |
+          if (Test-Path install) {
+            Get-ChildItem install | Select-Object Name
+            Get-ChildItem install\lib -ErrorAction SilentlyContinue | Select-Object -First 5 Name
+          } else {
+            throw 'install 目录不存在 —— cmake --install 未产出'
+          }
+
+      - name: Upload install package
+        uses: actions/upload-artifact@v4
+        with:
+          name: diligent-install-win64
+          path: install/
+          retention-days: 90
+          if-no-files-found: error
